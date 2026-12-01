@@ -1,3 +1,6 @@
+import pytest
+from qtpy.QtCore import QCoreApplication, QEvent
+
 from magicclass import field, magicclass
 from magicclass.ext.pyqtgraph import QtPlotCanvas
 import numpy as np
@@ -6,8 +9,18 @@ import numpy as np
 class A:
     plot = field(QtPlotCanvas)
 
-def test_curve():
+@pytest.fixture
+def ui():
     ui = A()
+    yield ui
+    # Delete the Qt objects while `ui` is still referenced. If the garbage
+    # collector frees them instead, it can do so while Qt is processing
+    # their scene, which segfaults.
+    ui.close()
+    ui.native.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+def test_curve(ui):
     ui.show(run=False)
     ndata = 100
     data = np.random.random(ndata)
@@ -34,10 +47,8 @@ def test_curve():
     assert item.ndata == ndata
 
     assert len(ui.plot.layers) == 3
-    ui.close()
 
-def test_scatter():
-    ui = A()
+def test_scatter(ui):
     ui.show(run=False)
     ndata = 100
     data = np.random.random(ndata)
@@ -62,10 +73,8 @@ def test_scatter():
     assert item.ndata == ndata
 
     assert len(ui.plot.layers) == 3
-    ui.close()
 
-def test_bar():
-    ui = A()
+def test_bar(ui):
     ui.show(run=False)
     ndata = 100
     data = np.random.random(ndata)
@@ -88,10 +97,8 @@ def test_bar():
     assert item.ndata == ndata
 
     assert len(ui.plot.layers) == 3
-    ui.close()
 
-def test_hist():
-    ui = A()
+def test_hist(ui):
     ui.show(run=False)
     ndata = 100
     data = np.random.random(ndata)
@@ -110,10 +117,8 @@ def test_hist():
         item.ls = ls
 
     assert len(ui.plot.layers) == 2
-    ui.close()
 
-def test_infline():
-    ui = A()
+def test_infline(ui):
     ui.plot.add_infline(0.5, 0.3)  # slope/intercept
     ui.plot.add_infline(0.5, intercept=0.3)  # slope/intercept
     ui.plot.add_infline(slope=0.5, intercept=0.3)  # slope/intercept
@@ -121,8 +126,7 @@ def test_infline():
     ui.plot.add_infline((1, 1), degree=83)  # pos/degree
     ui.plot.add_infline(pos=(1, 1), degree=83)  # pos/degree
 
-def test_region():
-    ui = A()
+def test_region(ui):
     ui.plot.region.visible
     ui.plot.region.visible = True
     ui.plot.region.value
@@ -132,8 +136,7 @@ def test_region():
     ui.plot.region.color
     ui.plot.region.color = "blue"
 
-def test_legend():
-    ui = A()
+def test_legend(ui):
     ui.plot.legend.visible
     ui.plot.legend.visible = True
     ui.plot.legend.color
