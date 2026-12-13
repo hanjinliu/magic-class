@@ -51,6 +51,10 @@ class OptionalWidget(Container):
         Widget options of the inner value widget.
     """
 
+    # this widget can show None itself, so magicgui>=0.11 must not wrap it in an
+    # `OptionalEdit` (older magicgui ignores this attribute)
+    supports_none = True
+
     def __init__(
         self,
         inner_widget: _W | None = None,
