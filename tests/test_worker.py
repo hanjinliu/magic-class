@@ -231,6 +231,42 @@ def test_progress_desc_in_callback():
     a = A()
     a.f(1)
 
+@pytest.mark.parametrize("progress", [True, False])
+def test_progress_desc_in_nested_method(progress: bool, monkeypatch):
+    from magicclass.utils.qthreading._progressbar import DefaultProgressBar
+
+    called = []
+    descs = []
+
+    def _append(value):
+        called.append(value)
+
+    @magicclass
+    class A:
+        @thread_worker(progress={"desc": "inner"} if progress else None)
+        def inner(self):
+            for i in range(3):
+                yield thread_worker.description(f"test {i}")
+                yield thread_worker.callback(_append).with_args(i).with_desc(f"cb {i}")
+            return thread_worker.callback(_append).with_args("end").with_desc("finished")
+
+        @thread_worker.with_progress(desc="outer")
+        def outer(self):
+            yield from self.inner.arun()
+            return thread_worker.callback(_append).with_args("outer")
+
+    monkeypatch.setattr(
+        DefaultProgressBar, "set_description", lambda self, desc: descs.append(desc)
+    )
+    ui = A()
+    ui.outer()
+    assert called == [0, 1, 2, "end", "outer"]
+    if progress:
+        expected = [f"{k} {i}" for i in range(3) for k in ("test", "cb")]
+        assert [d for d in descs if d not in ("inner", "outer")] == expected + ["finished"]
+    else:
+        assert [d for d in descs if d != "outer"] == []
+
 def test_error(qtbot: QtBot):
     @magicclass(error_mode="stderr")
     class A:

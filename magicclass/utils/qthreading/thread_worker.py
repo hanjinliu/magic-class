@@ -529,6 +529,10 @@ class thread_worker(Callable, Generic[_P, _R]):
             need_pbar = bool(self._progress) and self._SHOW_PROGRESS
             _calc_finished = False
 
+            def _get_pbar():
+                # the progress bar is created later in the main thread
+                return pbar
+
             # started
             if need_pbar:
                 _desc, _total = self._normalize_pbar_config(gui, args, kwargs)
@@ -559,7 +563,7 @@ class thread_worker(Callable, Generic[_P, _R]):
                             yield from self.yielded._iter_as_nested_cb(
                                 gui, _val, filtered=True
                             )
-                            cb_yielded = self._create_cb_yielded(gui, pbar)
+                            cb_yielded = self._create_cb_yielded(gui, _get_pbar)
                             ncb = NestedCallback(cb_yielded).with_args(_val)
                             yield ncb
                             ncb.await_call()
@@ -575,7 +579,7 @@ class thread_worker(Callable, Generic[_P, _R]):
             else:
                 # returned
                 yield from self.returned._iter_as_nested_cb(gui, out)
-                cb_returned = self._create_cb_returned(gui, args, kwargs, pbar)
+                cb_returned = self._create_cb_returned(gui, args, kwargs, _get_pbar)
                 ncb = NestedCallback(cb_returned).with_args(out)
                 yield ncb
                 ncb.await_call()
